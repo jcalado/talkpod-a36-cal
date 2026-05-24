@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Talkpod A36 Calibration Tool</title>
+  <style>
+    *,
+    *::before,
+    *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { font-size: 15px; }
+
+    :root {
+      --accent: oklch(0.82 0.2 128);
+      --accent-dim: oklch(0.82 0.2 128 / 0.15);
+      --accent-hover: oklch(0.88 0.16 128);
+      --bg-base: oklch(0.13 0.008 128);
+      --bg-raised: oklch(0.17 0.008 128);
+      --bg-input: oklch(0.11 0.006 128);
+      --border: oklch(0.24 0.008 128);
+      --border-subtle: oklch(0.20 0.006 128);
+      --text-primary: oklch(0.92 0.008 128);
+      --text-secondary: oklch(0.58 0.01 128);
+      --text-tertiary: oklch(0.42 0.008 128);
+      --danger: oklch(0.65 0.2 25);
+      --radius-s: 4px;
+      --radius-m: 6px;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+      font-size: 1rem;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      padding: 10px 16px;
+      background: var(--bg-raised);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .toolbar button {
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+      padding: 7px 14px;
+      border-radius: var(--radius-s);
+      cursor: pointer;
+      font-size: 0.933rem;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      transition: color 0.15s, background 0.15s;
+    }
+
+    .toolbar button:hover {
+      color: var(--text-primary);
+      background: oklch(0.22 0.008 128);
+    }
+
+    .toolbar .separator {
+      width: 1px;
+      height: 18px;
+      background: var(--border);
+      margin: 0 6px;
+    }
+
+    .toolbar .status-area {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.867rem;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      font-weight: 500;
+    }
+
+    .toolbar .status-area .port-name {
+      color: var(--text-secondary);
+    }
+
+    /* Tab bar */
+    .tab-bar {
+      display: flex;
+      gap: 0;
+      background: var(--bg-raised);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      padding: 0 8px;
+      position: relative;
+    }
+
+    .tab-bar button {
+      background: transparent;
+      color: var(--text-tertiary);
+      border: none;
+      padding: 12px 20px;
+      cursor: pointer;
+      font-size: 0.933rem;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      transition: color 0.2s cubic-bezier(0.25, 1, 0.5, 1);
+    }
+
+    .tab-bar button:hover {
+      color: var(--text-secondary);
+    }
+
+    .tab-bar button.active {
+      color: var(--accent);
+      border-bottom-color: transparent;
+    }
+
+    .tab-indicator {
+      position: absolute;
+      bottom: 0;
+      height: 2px;
+      background: var(--accent);
+      transition: transform 0.28s cubic-bezier(0.25, 1, 0.5, 1),
+                  width 0.28s cubic-bezier(0.25, 1, 0.5, 1);
+      will-change: transform, width;
+      border-radius: 1px 1px 0 0;
+    }
+
+    /* Tab content */
+    .tab-content-wrapper {
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .tab-content {
+      display: none;
+      overflow-y: auto;
+      padding: 24px 28px;
+      height: 100%;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      .tab-indicator { transition-duration: 0.01ms !important; }
+      .tab-bar button { transition-duration: 0.01ms !important; }
+    }
+
+    /* Scrollbar */
+    .tab-content::-webkit-scrollbar { width: 6px; }
+    .tab-content::-webkit-scrollbar-track { background: transparent; }
+    .tab-content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    .tab-content::-webkit-scrollbar-thumb:hover { background: var(--text-tertiary); }
+
+    /* Power grid */
+    .power-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      max-width: 920px;
+    }
+
+    .power-group {
+      background: var(--bg-raised);
+      border-radius: var(--radius-m);
+      padding: 18px 20px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .power-group h3 {
+      color: var(--accent);
+      font-size: 0.867rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .power-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+      padding: 3px 0;
+    }
+
+    .power-row label {
+      width: 44px;
+      font-size: 0.933rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .power-row input[type="range"] {
+      flex: 1;
+      accent-color: oklch(0.82 0.2 128);
+      height: 4px;
+    }
+
+    .power-row input[type="number"] {
+      width: 52px;
+      background: var(--bg-input);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-s);
+      padding: 5px 6px;
+      text-align: center;
+      font-size: 0.933rem;
+      font-variant-numeric: tabular-nums;
+      transition: border-color 0.15s;
+    }
+
+    .power-row input[type="number"]:focus {
+      border-color: var(--accent);
+      outline: none;
+    }
+
+    /* Data grid (SQL tables) */
+    .data-grid-wrapper {
+      background: var(--bg-raised);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-m);
+      overflow: hidden;
+      max-width: 920px;
+    }
+
+    .data-grid {
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.933rem;
+      width: 100%;
+    }
+
+    .data-grid th {
+      background: var(--bg-raised);
+      color: var(--text-secondary);
+      padding: 9px 16px;
+      text-align: center;
+      font-weight: 600;
+      font-size: 0.867rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    .data-grid td {
+      padding: 3px 4px;
+      border-bottom: 1px solid var(--border-subtle);
+      text-align: center;
+    }
+
+    .data-grid tr:last-child td {
+      border-bottom: none;
+    }
+
+    .data-grid td.readonly {
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 9px 16px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .data-grid td input {
+      width: 56px;
+      background: var(--bg-input);
+      color: var(--text-primary);
+      border: 1px solid transparent;
+      border-radius: var(--radius-s);
+      padding: 5px 6px;
+      text-align: center;
+      font-size: 0.933rem;
+      font-variant-numeric: tabular-nums;
+      transition: border-color 0.15s;
+    }
+
+    .data-grid td input:focus {
+      border-color: var(--accent);
+      outline: none;
+    }
+
+    .data-grid td input:hover:not(:focus) {
+      border-color: var(--border);
+    }
+
+    /* Settings grid */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      max-width: 920px;
+    }
+
+    .settings-group {
+      background: var(--bg-raised);
+      border-radius: var(--radius-m);
+      padding: 18px 20px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .settings-group h3 {
+      color: var(--accent);
+      font-size: 0.867rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .field-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      padding: 3px 0;
+    }
+
+    .field-row label {
+      font-size: 0.933rem;
+      color: var(--text-secondary);
+    }
+
+    .field-row input[type="number"] {
+      width: 72px;
+      background: var(--bg-input);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-s);
+      padding: 6px 8px;
+      text-align: center;
+      font-size: 0.933rem;
+      font-variant-numeric: tabular-nums;
+      transition: border-color 0.15s;
+    }
+
+    .field-row input[type="number"]:focus {
+      border-color: var(--accent);
+      outline: none;
+    }
+
+    .freq-range-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      padding: 3px 0;
+      flex-wrap: wrap;
+    }
+
+    .freq-range-row label {
+      font-size: 0.933rem;
+      color: var(--text-secondary);
+      width: 36px;
+      font-weight: 500;
+    }
+
+    .freq-range-row input[type="number"] {
+      width: 64px;
+      background: var(--bg-input);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-s);
+      padding: 6px 8px;
+      text-align: center;
+      font-size: 0.933rem;
+      font-variant-numeric: tabular-nums;
+      transition: border-color 0.15s;
+    }
+
+    .freq-range-row input[type="number"]:focus {
+      border-color: var(--accent);
+      outline: none;
+    }
+
+    .freq-range-row span {
+      color: var(--text-tertiary);
+      font-size: 0.933rem;
+    }
+
+    .freq-range-row input[type="checkbox"] {
+      accent-color: oklch(0.82 0.2 128);
+    }
+
+    /* Modal overlay */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: oklch(0.05 0.005 128 / 0.8);
+      z-index: 100;
+      justify-content: center;
+      align-items: center;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+
+    .modal-overlay.active {
+      display: flex;
+    }
+
+    .modal-content {
+      background: var(--bg-raised);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-m);
+      padding: 24px 28px;
+      min-width: 320px;
+      max-width: 400px;
+      box-shadow: 0 16px 48px oklch(0 0 0 / 0.4);
+    }
+
+    .modal-content h3 {
+      color: var(--text-primary);
+      margin-bottom: 16px;
+      font-size: 1.067rem;
+      font-weight: 600;
+    }
+
+    /* Progress bar */
+    .progress-bar-container {
+      background: var(--bg-input);
+      border-radius: 3px;
+      overflow: hidden;
+      height: 6px;
+      margin-bottom: 12px;
+    }
+
+    .progress-bar {
+      background: var(--accent);
+      height: 100%;
+      width: 0%;
+      transition: width 0.2s ease-out;
+      border-radius: 3px;
+    }
+
+    .progress-status {
+      font-size: 0.933rem;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+    }
+
+    .modal-content button {
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+      padding: 8px 18px;
+      border-radius: var(--radius-s);
+      cursor: pointer;
+      font-size: 0.933rem;
+      font-weight: 500;
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    .modal-content button:hover {
+      color: var(--text-primary);
+      border-color: var(--text-tertiary);
+    }
+
+    /* Port modal */
+    .port-modal select {
+      width: 100%;
+      padding: 9px 10px;
+      background: var(--bg-input);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-s);
+      font-size: 0.933rem;
+      margin-bottom: 16px;
+    }
+
+    .port-modal .modal-buttons {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .port-modal .modal-buttons button:last-child {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border-color: transparent;
+    }
+
+    .port-modal .modal-buttons button:last-child:hover {
+      background: oklch(0.82 0.2 128 / 0.22);
+    }
+
+    /* About modal */
+    .about-modal {
+      text-align: center;
+    }
+
+    .about-modal p {
+      font-size: 0.933rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+      margin-bottom: 20px;
+      max-width: 52ch;
+    }
+
+    .about-author {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      margin-bottom: 16px;
+    }
+
+    .about-callsign {
+      font-size: 1.333rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.04em;
+    }
+
+    .about-name {
+      font-size: 1rem;
+      color: var(--text-secondary);
+    }
+
+    .about-donate {
+      display: inline-block;
+      padding: 8px 20px;
+      background: var(--accent-dim);
+      color: var(--accent);
+      text-decoration: none;
+      border-radius: var(--radius-s);
+      font-size: 0.933rem;
+      font-weight: 500;
+      transition: background 0.15s;
+      margin-bottom: 16px;
+    }
+
+    .about-donate:hover {
+      background: oklch(0.82 0.2 128 / 0.22);
+    }
+
+    .about-close {
+      margin-top: 4px;
+    }
+
+    /* Status bar */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 4px 16px;
+      background: var(--bg-raised);
+      border-top: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+      font-size: 0.733rem;
+      color: var(--text-tertiary);
+    }
+
+    .status-bar .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--danger);
+      flex-shrink: 0;
+    }
+
+    .status-bar .status-dot.connected {
+      background: var(--accent);
+    }
+
+    .status-bar .status-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <button id="btn-new">New</button>
+    <button id="btn-open">Open</button>
+    <button id="btn-save">Save</button>
+    <div class="separator"></div>
+    <button id="btn-read-radio">Read Radio</button>
+    <button id="btn-write-radio">Write Radio</button>
+    <button id="btn-port">Port</button>
+    <div class="status-area">
+      <span class="port-name" id="port-name">No port</span>
+      <button id="btn-about">About</button>
+    </div>
+  </div>
+
+  <!-- Tab bar -->
+  <div class="tab-bar">
+    <button class="active" data-tab="tab-high-power">High Power</button>
+    <button data-tab="tab-low-power">Low Power</button>
+    <button data-tab="tab-sql-uhf">SQL (UHF)</button>
+    <button data-tab="tab-sql-vhf">SQL (VHF)</button>
+    <button data-tab="tab-settings">Settings</button>
+    <div class="tab-indicator" id="tab-indicator"></div>
+  </div>
+
+  <!-- Tab content -->
+  <div class="tab-content-wrapper">
+    <div id="tab-high-power" class="tab-content active"></div>
+    <div id="tab-low-power" class="tab-content"></div>
+    <div id="tab-sql-uhf" class="tab-content"></div>
+    <div id="tab-sql-vhf" class="tab-content"></div>
+    <div id="tab-settings" class="tab-content"></div>
+  </div>
+
+  <!-- Progress modal -->
+  <div id="progress-modal" class="modal-overlay">
+    <div class="modal-content">
+      <h3 id="progress-title">Progress</h3>
+      <div class="progress-bar-container">
+        <div class="progress-bar" id="progress-fill"></div>
+      </div>
+      <div class="progress-status" id="progress-text">Initializing...</div>
+      <button id="progress-cancel">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Port selection modal -->
+  <div id="port-modal" class="modal-overlay">
+    <div class="modal-content port-modal">
+      <h3>Select Port</h3>
+      <select id="port-select">
+        <option value="">-- Select a port --</option>
+      </select>
+      <div class="modal-buttons">
+        <button id="port-cancel">Cancel</button>
+        <button id="port-ok">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- About modal -->
+  <div id="about-modal" class="modal-overlay">
+    <div class="modal-content about-modal">
+      <h3>Talkpod A36 Calibration Tool</h3>
+      <p>Cross-platform calibration tool for the Talkpod A36 radio, reverse-engineered from the original JJCCA37 software.</p>
+      <div class="about-author">
+        <span class="about-callsign">CS7BLE</span>
+        <span class="about-name">Joel Calado</span>
+      </div>
+      <a href="https://ko-fi.com/jcalado" target="_blank" rel="noopener" class="about-donate">Support on Ko-fi</a>
+      <div class="about-close">
+        <button id="about-close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status bar -->
+  <div class="status-bar">
+    <div class="status-item">
+      <div class="status-dot" id="status-dot"></div>
+      <span id="status-text">No serial</span>
+    </div>
+  </div>
+
+  <script>
+    // ── Tab Switching ──────────────────────────────────────────────
+    const tabIndicator = document.getElementById('tab-indicator');
+    const tabBar = document.querySelector('.tab-bar');
+
+    function moveIndicator(btn) {
+      const barRect = tabBar.getBoundingClientRect();
+      const btnRect = btn.getBoundingClientRect();
+      tabIndicator.style.width = btnRect.width + 'px';
+      tabIndicator.style.transform = `translateX(${btnRect.left - barRect.left}px)`;
+    }
+
+    document.querySelectorAll('.tab-bar button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-bar button').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.tab).classList.add('active');
+        moveIndicator(btn);
+      });
+    });
+
+    moveIndicator(document.querySelector('.tab-bar button.active'));
+
+    // ── Data Model ─────────────────────────────────────────────────
+    const BANDS = ['400M','435M','469M','350M','136M','155M','173M','245M'];
+    const UHF_BANDS = ['400M','435M','469M','350M'];
+    const VHF_BANDS = ['136M','155M','173M','245M'];
+
+    const SQL_UHF_HEADERS = ['SQL Level', 'Open', 'Close', 'Freq', 'Comp', 'Freq', 'Comp', 'Freq', 'Comp'];
+    const SQL_UHF_READONLY_COLS = [0, 3, 5, 7];
+    const SQL_UHF_ROWS = 13;
+
+    const SQL_VHF_HEADERS = ['Freq', 'Comp', 'Freq', 'Comp', 'Freq', 'Comp'];
+    const SQL_VHF_READONLY_COLS = [0, 2, 4];
+    const SQL_VHF_ROWS = 10;
+
+    function defaultSqlUhf() {
+      const labels = ['SQ0','SQ1','SQ2','SQ3','SQ4','SQ5','SQ6','SQ7','SQ8','SQ9','SQ10','SQ11','SQ12'];
+      const freqs1 = ['400M','407M','414M','421M','428M','435M','442M','449M','456M','463M','','',''];
+      const freqs2 = ['470M','477M','484M','','','','','','','','','',''];
+      const freqs3 = ['350M','357M','364M','371M','378M','385M','392M','399M','406M','413M','','',''];
+      return labels.map((lbl, i) => [lbl, 0, 0, freqs1[i] || '', 0, freqs2[i] || '', 0, freqs3[i] || '', 0]);
+    }
+
+    function defaultSqlVhf() {
+      const freqs1 = ['136M','140M','144M','148M','152M','156M','160M','164M','168M','172M'];
+      const freqs2 = ['200M','206M','212M','218M','224M','230M','236M','242M','248M','254M'];
+      const freqs3 = ['300M','306M','312M','','','','','','',''];
+      return freqs1.map((f, i) => [f, 0, freqs2[i] || '', 0, freqs3[i] || '', 0]);
+    }
+
+    function createDefaultData() {
+      return {
+        version: 1,
+        txPowerHigh: { '400M':250, '435M':250, '469M':250, '350M':250, '136M':250, '155M':250, '173M':250, '245M':250 },
+        txPowerLow:  { '400M':100, '435M':100, '469M':100, '350M':100, '136M':100, '155M':100, '173M':100, '245M':100 },
+        battery: { low:0, batt0:0, batt1:0, batt2:0, batt3:0, batt4:0, high:0 },
+        freqRanges: {
+          uhf:  { min:400, max:520, txEnabled:true },
+          vhf:  { min:136, max:174, txEnabled:true },
+          '200m': { min:200, max:260, txEnabled:true },
+          '350m': { min:350, max:400, txEnabled:true }
+        },
+        modulation: { moduleLimit:0, ctcsModule:0, dcsModule:0, volWide:0, volNarrow:0 },
+        noise: { '400M':47, '100M':47, '200M':47, '300M':47, offset:1 },
+        sqlUhf: defaultSqlUhf(),
+        sqlVhf: defaultSqlVhf()
+      };
+    }
+
+    let calData = createDefaultData();
+
+    function clamp(val, min, max) {
+      const n = parseInt(val, 10);
+      if (isNaN(n)) return min;
+      return Math.max(min, Math.min(max, n));
+    }
+
+    // ── File Operations ────────────────────────────────────────────
+    function handleNew() {
+      if (!confirm('Reset all values to defaults?')) return;
+      calData = createDefaultData();
+      renderAll();
+    }
+
+    function handleOpen() {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.json';
+      input.onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const loaded = JSON.parse(ev.target.result);
+            if (loaded.version !== 1) { alert('Unsupported file version'); return; }
+            calData = loaded;
+            renderAll();
+          } catch (err) {
+            alert('Failed to parse file: ' + err.message);
+          }
+        };
+        reader.readAsText(file);
+      };
+      input.click();
+    }
+
+    function handleSave() {
+      const json = JSON.stringify(calData, null, 2);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'calibration.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById('btn-new').addEventListener('click', handleNew);
+    document.getElementById('btn-open').addEventListener('click', handleOpen);
+    document.getElementById('btn-save').addEventListener('click', handleSave);
+
+    // ── Render: Power Tabs ─────────────────────────────────────────
+    function renderPowerTab(type) {
+      const key = type === 'high' ? 'txPowerHigh' : 'txPowerLow';
+      const container = document.getElementById(type === 'high' ? 'tab-high-power' : 'tab-low-power');
+      container.innerHTML = '';
+
+      const grid = document.createElement('div');
+      grid.className = 'power-grid';
+
+      function makeGroup(title, bands) {
+        const group = document.createElement('div');
+        group.className = 'power-group';
+        group.innerHTML = `<h3>${title}</h3>`;
+        bands.forEach(band => {
+          const row = document.createElement('div');
+          row.className = 'power-row';
+          const val = calData[key][band];
+          row.innerHTML = `
+            <label>${band}</label>
+            <input type="range" min="0" max="255" value="${val}">
+            <input type="number" min="0" max="255" value="${val}">
+          `;
+          const slider = row.querySelector('input[type="range"]');
+          const num = row.querySelector('input[type="number"]');
+          slider.addEventListener('input', () => {
+            const v = parseInt(slider.value, 10);
+            num.value = v;
+            calData[key][band] = v;
+          });
+          num.addEventListener('change', () => {
+            const v = clamp(num.value, 0, 255);
+            num.value = v;
+            slider.value = v;
+            calData[key][band] = v;
+          });
+          group.appendChild(row);
+        });
+        return group;
+      }
+
+      grid.appendChild(makeGroup('UHF (400M–469M / 350M)', UHF_BANDS));
+      grid.appendChild(makeGroup('VHF (136M–173M / 245M)', VHF_BANDS));
+      container.appendChild(grid);
+    }
+
+    // ── Render: SQL Tables ─────────────────────────────────────────
+    function renderSqlTable(type) {
+      const isUhf = type === 'uhf';
+      const container = document.getElementById(isUhf ? 'tab-sql-uhf' : 'tab-sql-vhf');
+      const headers = isUhf ? SQL_UHF_HEADERS : SQL_VHF_HEADERS;
+      const readonlyCols = isUhf ? SQL_UHF_READONLY_COLS : SQL_VHF_READONLY_COLS;
+      const dataKey = isUhf ? 'sqlUhf' : 'sqlVhf';
+      const rows = calData[dataKey];
+
+      container.innerHTML = '';
+      const table = document.createElement('table');
+      table.className = 'data-grid';
+
+      const thead = document.createElement('thead');
+      const headerRow = document.createElement('tr');
+      headers.forEach(h => {
+        const th = document.createElement('th');
+        th.textContent = h;
+        headerRow.appendChild(th);
+      });
+      thead.appendChild(headerRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      rows.forEach((row, ri) => {
+        const tr = document.createElement('tr');
+        row.forEach((cellVal, ci) => {
+          const td = document.createElement('td');
+          if (readonlyCols.includes(ci)) {
+            td.className = 'readonly';
+            td.textContent = cellVal;
+          } else {
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.min = 0;
+            input.max = 255;
+            input.value = cellVal;
+            input.addEventListener('change', () => {
+              const v = clamp(input.value, 0, 255);
+              input.value = v;
+              calData[dataKey][ri][ci] = v;
+            });
+            td.appendChild(input);
+          }
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      const wrapper = document.createElement('div');
+      wrapper.className = 'data-grid-wrapper';
+      wrapper.appendChild(table);
+      container.appendChild(wrapper);
+    }
+
+    // ── Render: Settings ───────────────────────────────────────────
+    function renderSettings() {
+      const container = document.getElementById('tab-settings');
+      container.innerHTML = '';
+
+      const grid = document.createElement('div');
+      grid.className = 'settings-grid';
+
+      // Frequency Ranges
+      const freqGroup = document.createElement('div');
+      freqGroup.className = 'settings-group';
+      freqGroup.innerHTML = '<h3>Frequency Ranges</h3>';
+
+      const freqBands = [
+        { key: 'uhf', label: 'UHF', unit: 'MHz', vMin: 400, vMax: 520 },
+        { key: 'vhf', label: 'VHF', unit: 'MHz', vMin: 100, vMax: 180 },
+        { key: '200m', label: '200M', unit: 'MHz', vMin: 200, vMax: 260 },
+        { key: '350m', label: '350M', unit: 'MHz', vMin: 350, vMax: 400 }
+      ];
+
+      freqBands.forEach(fb => {
+        const row = document.createElement('div');
+        row.className = 'freq-range-row';
+        const fr = calData.freqRanges[fb.key];
+        row.innerHTML = `
+          <label>${fb.label}</label>
+          <input type="number" min="${fb.vMin}" max="${fb.vMax}" value="${fr.min}" data-freq="${fb.key}" data-which="min">
+          <span>–</span>
+          <input type="number" min="${fb.vMin}" max="${fb.vMax}" value="${fr.max}" data-freq="${fb.key}" data-which="max">
+          <span>${fb.unit}</span>
+          <label style="width:auto; margin-left:8px;"><input type="checkbox" ${fr.txEnabled ? 'checked' : ''} data-freq="${fb.key}" data-which="txEnabled"> TX</label>
+        `;
+        row.querySelectorAll('input[type="number"]').forEach(inp => {
+          inp.addEventListener('change', () => {
+            const v = clamp(inp.value, fb.vMin, fb.vMax);
+            inp.value = v;
+            calData.freqRanges[fb.key][inp.dataset.which] = v;
+          });
+        });
+        row.querySelector('input[type="checkbox"]').addEventListener('change', (e) => {
+          calData.freqRanges[fb.key].txEnabled = e.target.checked;
+        });
+        freqGroup.appendChild(row);
+      });
+      grid.appendChild(freqGroup);
+
+      // Battery ADC
+      const battGroup = document.createElement('div');
+      battGroup.className = 'settings-group';
+      battGroup.innerHTML = '<h3>Battery ADC Thresholds</h3>';
+
+      const battFields = [
+        { key: 'low', label: 'Low Voltage Cutoff' },
+        { key: 'batt0', label: 'Battery Empty' },
+        { key: 'batt1', label: 'Battery 1 Bar' },
+        { key: 'batt2', label: 'Battery 2 Bars' },
+        { key: 'batt3', label: 'Battery 3 Bars' },
+        { key: 'batt4', label: 'Battery Full' },
+        { key: 'high', label: 'High Voltage Cutoff' }
+      ];
+
+      battFields.forEach(bf => {
+        const row = document.createElement('div');
+        row.className = 'field-row';
+        row.innerHTML = `
+          <label>${bf.label}</label>
+          <input type="number" min="0" max="255" value="${calData.battery[bf.key]}">
+        `;
+        row.querySelector('input').addEventListener('change', (e) => {
+          const v = clamp(e.target.value, 0, 255);
+          e.target.value = v;
+          calData.battery[bf.key] = v;
+        });
+        battGroup.appendChild(row);
+      });
+      grid.appendChild(battGroup);
+
+      // Modulation
+      const modGroup = document.createElement('div');
+      modGroup.className = 'settings-group';
+      modGroup.innerHTML = '<h3>Modulation &amp; Volume</h3>';
+
+      const modFields = [
+        { key: 'moduleLimit', label: 'Mod Sensitivity', max: 127 },
+        { key: 'ctcsModule', label: 'CTCSS Deviation', max: 127 },
+        { key: 'dcsModule', label: 'DCS Deviation', max: 127 },
+        { key: 'volWide', label: 'Volume (Wide)', max: 255 },
+        { key: 'volNarrow', label: 'Volume (Narrow)', max: 255 }
+      ];
+
+      modFields.forEach(mf => {
+        const row = document.createElement('div');
+        row.className = 'field-row';
+        row.innerHTML = `
+          <label>${mf.label}</label>
+          <input type="number" min="0" max="${mf.max}" value="${calData.modulation[mf.key]}">
+        `;
+        row.querySelector('input').addEventListener('change', (e) => {
+          const v = clamp(e.target.value, 0, mf.max);
+          e.target.value = v;
+          calData.modulation[mf.key] = v;
+        });
+        modGroup.appendChild(row);
+      });
+      grid.appendChild(modGroup);
+
+      // Noise Thresholds
+      const noiseGroup = document.createElement('div');
+      noiseGroup.className = 'settings-group';
+      noiseGroup.innerHTML = '<h3>Noise Thresholds</h3>';
+
+      const noiseFields = [
+        { key: '400M', label: '400M Noise' },
+        { key: '100M', label: '100M Noise' },
+        { key: '200M', label: '200M Noise' },
+        { key: '300M', label: '300M Noise' },
+        { key: 'offset', label: 'Noise Offset' }
+      ];
+
+      noiseFields.forEach(nf => {
+        const row = document.createElement('div');
+        row.className = 'field-row';
+        row.innerHTML = `
+          <label>${nf.label}</label>
+          <input type="number" min="0" max="127" value="${calData.noise[nf.key]}">
+        `;
+        row.querySelector('input').addEventListener('change', (e) => {
+          const v = clamp(e.target.value, 0, 127);
+          e.target.value = v;
+          calData.noise[nf.key] = v;
+        });
+        noiseGroup.appendChild(row);
+      });
+      grid.appendChild(noiseGroup);
+
+      container.appendChild(grid);
+    }
+
+    // ── Render All + Init ──────────────────────────────────────────
+    function renderAll() {
+      renderPowerTab('high');
+      renderPowerTab('low');
+      renderSqlTable('uhf');
+      renderSqlTable('vhf');
+      renderSettings();
+    }
+
+    // ── Serial Transport Abstraction ──
+
+    let transport = null;
+    let currentPort = null;
+
+    function createWebSerialTransport() {
+      let port = null;
+      let reader = null;
+      let readBuffer = [];
+
+      return {
+        name: 'Web Serial',
+        available: () => !!navigator.serial,
+
+        async listPorts() {
+          const ports = await navigator.serial.getPorts();
+          return ports.map((p, i) => {
+            const info = p.getInfo();
+            return { id: i, label: `USB ${info.usbVendorId?.toString(16) || '?'}:${info.usbProductId?.toString(16) || '?'}`, port: p };
+          });
+        },
+
+        async requestPort() {
+          port = await navigator.serial.requestPort();
+          const info = port.getInfo();
+          return `USB ${info.usbVendorId?.toString(16) || '?'}:${info.usbProductId?.toString(16) || '?'}`;
+        },
+
+        async open(selectedPort, baud) {
+          if (selectedPort && selectedPort.port) port = selectedPort.port;
+          await port.open({ baudRate: baud, dataBits: 8, parity: 'none', stopBits: 1, bufferSize: 1024 });
+          readBuffer = [];
+          const r = port.readable.getReader();
+          reader = r;
+          (async () => {
+            try {
+              while (true) {
+                const { value, done } = await r.read();
+                if (done) break;
+                readBuffer.push(...value);
+              }
+            } catch (e) { /* port closed */ }
+          })();
+        },
+
+        async write(data) {
+          const writer = port.writable.getWriter();
+          await writer.write(new Uint8Array(data));
+          writer.releaseLock();
+        },
+
+        async read(count, timeout = 1000) {
+          const deadline = Date.now() + timeout;
+          while (readBuffer.length < count) {
+            if (Date.now() > deadline) throw new Error(`Timeout: got ${readBuffer.length}/${count} bytes`);
+            await new Promise(r => setTimeout(r, 10));
+          }
+          return readBuffer.splice(0, count);
+        },
+
+        async close() {
+          try { if (reader) { await reader.cancel(); reader.releaseLock(); reader = null; } } catch(e) {}
+          try { if (port) { await port.close(); } } catch(e) {}
+          readBuffer = [];
+        }
+      };
+    }
+
+    function createWsBridgeTransport() {
+      let ws = null;
+      let pendingResolve = null;
+      let pendingReject = null;
+
+      return {
+        name: 'WebSocket Bridge',
+        available: () => true,
+
+        async connect() {
+          return new Promise((resolve, reject) => {
+            ws = new WebSocket('ws://localhost:8765');
+            ws.onopen = () => resolve();
+            ws.onerror = () => reject(new Error('Bridge not running'));
+            ws.onmessage = (e) => {
+              const msg = JSON.parse(e.data);
+              if (pendingResolve) {
+                if (msg.ok) pendingResolve(msg);
+                else if (pendingReject) pendingReject(new Error(msg.error || 'Bridge error'));
+                pendingResolve = null;
+                pendingReject = null;
+              }
+            };
+            ws.onclose = () => { ws = null; };
+            setTimeout(() => reject(new Error('Bridge connection timeout')), 2000);
+          });
+        },
+
+        async send(cmd) {
+          return new Promise((resolve, reject) => {
+            pendingResolve = resolve;
+            pendingReject = reject;
+            ws.send(JSON.stringify(cmd));
+          });
+        },
+
+        async listPorts() {
+          const resp = await this.send({ cmd: 'list_ports' });
+          return (resp.ports || []).map(p => ({ id: p, label: p, port: p }));
+        },
+
+        async open(selectedPort, baud) {
+          await this.send({ cmd: 'open', port: selectedPort.port || selectedPort.id, baud });
+        },
+
+        async write(data) {
+          await this.send({ cmd: 'write', data: Array.from(data) });
+        },
+
+        async read(count, timeout = 1000) {
+          const resp = await this.send({ cmd: 'read', count, timeout: timeout / 1000 });
+          return resp.data;
+        },
+
+        async close() {
+          try { await this.send({ cmd: 'close' }); } catch(e) {}
+        }
+      };
+    }
+
+    function updateStatusBar(text, connected) {
+      document.getElementById('status-text').textContent = text;
+      document.getElementById('status-dot').classList.toggle('connected', connected);
+    }
+
+    async function detectTransport() {
+      const webSerial = createWebSerialTransport();
+      if (webSerial.available()) {
+        transport = webSerial;
+        updateStatusBar('Web Serial available', true);
+        return;
+      }
+      const wsBridge = createWsBridgeTransport();
+      try {
+        await wsBridge.connect();
+        transport = wsBridge;
+        updateStatusBar('WebSocket bridge connected', true);
+      } catch(e) {
+        transport = null;
+        updateStatusBar('No serial transport', false);
+      }
+    }
+
+    // ── Port Selection ──
+
+    document.getElementById('btn-port').addEventListener('click', async () => {
+      if (!transport) {
+        await detectTransport();
+        if (!transport) { alert('No serial transport available.\n\nUse Chrome/Edge for Web Serial, or run serial_bridge.py for other browsers.'); return; }
+      }
+      if (transport.name === 'Web Serial') {
+        try {
+          const label = await transport.requestPort();
+          currentPort = { port: null, label };
+          document.getElementById('port-name').textContent = label;
+        } catch(e) { /* user cancelled */ }
+        return;
+      }
+      try {
+        const ports = await transport.listPorts();
+        const select = document.getElementById('port-select');
+        select.innerHTML = '<option value="">-- Select Port --</option>';
+        ports.forEach(p => {
+          const opt = document.createElement('option');
+          opt.value = p.id;
+          opt.textContent = p.label;
+          select.appendChild(opt);
+        });
+        document.getElementById('port-modal').classList.add('active');
+      } catch(e) {
+        alert('Failed to list ports: ' + e.message);
+      }
+    });
+
+    document.getElementById('port-ok').addEventListener('click', () => {
+      const select = document.getElementById('port-select');
+      if (select.value) {
+        currentPort = { id: select.value, port: select.value, label: select.options[select.selectedIndex].text };
+        document.getElementById('port-name').textContent = currentPort.label;
+      }
+      document.getElementById('port-modal').classList.remove('active');
+    });
+
+    document.getElementById('port-cancel').addEventListener('click', () => {
+      document.getElementById('port-modal').classList.remove('active');
+    });
+
+    // ── Radio Protocol ──
+
+    const EEPROM_ADDRS = [0xF000, 0xF080, 0xF0C0, 0xF100, 0xF200, 0xF280];
+    const HANDSHAKE_MAGIC = Array.from('PROGRAMJC37U').map(c => c.charCodeAt(0));
+    const MAX_RETRIES = 5;
+    const TIMEOUT_MS = 1000;
+
+    function encodeBcdFreq(freq) {
+      const hundreds = Math.floor(freq / 100);
+      const tens = Math.floor((freq % 100) / 10);
+      const units = freq % 10;
+      return [hundreds, (tens << 4) | units];
+    }
+
+    function decodeBcdFreq(b1, b2) {
+      return b1 * 100 + (b2 >> 4) * 10 + (b2 & 0x0F);
+    }
+
+    function showProgress(title) {
+      document.getElementById('progress-title').textContent = title;
+      document.getElementById('progress-text').textContent = 'Handshaking...';
+      document.getElementById('progress-fill').style.width = '0%';
+      document.getElementById('progress-modal').classList.add('active');
+    }
+
+    function updateProgress(pct, text) {
+      document.getElementById('progress-fill').style.width = pct + '%';
+      document.getElementById('progress-text').textContent = text;
+    }
+
+    function hideProgress() {
+      document.getElementById('progress-modal').classList.remove('active');
+    }
+
+    let cancelRequested = false;
+    document.getElementById('progress-cancel').addEventListener('click', () => { cancelRequested = true; });
+
+    async function handshake() {
+      for (let retry = 0; retry < MAX_RETRIES; retry++) {
+        await transport.write(HANDSHAKE_MAGIC);
+        try {
+          const ack = await transport.read(1, TIMEOUT_MS);
+          if (ack[0] === 0x06) {
+            await transport.write([0x46]);
+            const deviceInfo = await transport.read(8, TIMEOUT_MS);
+            return deviceInfo;
+          }
+        } catch(e) { /* timeout, retry */ }
+      }
+      throw new Error('Handshake failed after retries');
+    }
+
+    function parseReadBlock(addr, data) {
+      const b = [data.slice(0,16), data.slice(16,32), data.slice(32,48), data.slice(48,64)];
+
+      if (addr === 0xF000) {
+        BANDS.forEach((band, i) => { calData.txPowerHigh[band] = b[0][i]; });
+      } else if (addr === 0xF080) {
+        BANDS.forEach((band, i) => { calData.txPowerLow[band] = b[0][i]; });
+      } else if (addr === 0xF0C0) {
+        for (let j = 0; j < 13 && j < calData.sqlUhf.length; j++) {
+          calData.sqlUhf[j][1] = b[0][j];
+          calData.sqlUhf[j][2] = b[1][j];
+        }
+        for (let j = 0; j <= 9; j++) calData.sqlUhf[j][4] = b[2][j];
+        for (let j = 0; j <= 2; j++) calData.sqlUhf[j][6] = b[2][j + 10];
+        for (let j = 0; j <= 9; j++) calData.sqlVhf[j][1] = b[3][j];
+      } else if (addr === 0xF100) {
+        for (let j = 0; j <= 9; j++) calData.sqlVhf[j][3] = b[0][j];
+        for (let j = 0; j <= 2; j++) calData.sqlVhf[j][5] = b[0][j + 10];
+        for (let j = 0; j <= 9; j++) calData.sqlUhf[j][8] = b[1][j];
+      } else if (addr === 0xF200) {
+        calData.battery.low = b[0][0];
+        calData.battery.batt0 = b[0][1];
+        calData.battery.batt1 = b[0][2];
+        calData.battery.batt2 = b[0][3];
+        calData.battery.batt3 = b[0][4];
+        calData.battery.batt4 = b[0][5];
+        calData.battery.high = b[0][6];
+        calData.modulation.moduleLimit = b[1][0];
+        calData.modulation.ctcsModule = b[1][1];
+        calData.modulation.dcsModule = b[1][2];
+        calData.modulation.volWide = b[1][3];
+        calData.modulation.volNarrow = b[1][4];
+        calData.noise['400M'] = b[1][5];
+        calData.noise['100M'] = b[1][6];
+        calData.noise['200M'] = b[1][7];
+        calData.noise['300M'] = b[1][8];
+        calData.noise.offset = b[1][9];
+        calData.freqRanges.vhf.txEnabled = b[3][0] === 1;
+        calData.freqRanges.vhf.min = decodeBcdFreq(b[3][1], b[3][2]);
+        calData.freqRanges.vhf.max = decodeBcdFreq(b[3][3], b[3][4]);
+        calData.freqRanges.uhf.txEnabled = b[3][5] === 1;
+        calData.freqRanges.uhf.min = decodeBcdFreq(b[3][6], b[3][7]);
+        calData.freqRanges.uhf.max = decodeBcdFreq(b[3][8], b[3][9]);
+        calData.freqRanges['200m'].txEnabled = b[3][10] === 1;
+        calData.freqRanges['200m'].min = decodeBcdFreq(b[3][11], b[3][12]);
+        calData.freqRanges['200m'].max = decodeBcdFreq(b[3][13], b[3][14]);
+      } else if (addr === 0xF280) {
+        calData.freqRanges['350m'].txEnabled = b[0][0] === 1;
+        calData.freqRanges['350m'].min = decodeBcdFreq(b[0][1], b[0][2]);
+        calData.freqRanges['350m'].max = decodeBcdFreq(b[0][3], b[0][4]);
+      }
+    }
+
+    function buildWriteBlock(addr) {
+      const data = new Array(64).fill(0xFF);
+
+      if (addr === 0xF000) {
+        BANDS.forEach((band, i) => { data[i] = calData.txPowerHigh[band]; });
+      } else if (addr === 0xF080) {
+        BANDS.forEach((band, i) => { data[i] = calData.txPowerLow[band]; });
+      } else if (addr === 0xF0C0) {
+        for (let j = 0; j <= 12; j++) data[j] = calData.sqlUhf[j][1];
+        for (let j = 0; j <= 12; j++) data[16 + j] = calData.sqlUhf[j][2];
+        for (let j = 0; j <= 9; j++) data[32 + j] = calData.sqlUhf[j][4];
+        for (let j = 0; j <= 2; j++) data[42 + j] = calData.sqlUhf[j][6];
+        for (let j = 0; j <= 9; j++) data[48 + j] = calData.sqlVhf[j][1];
+      } else if (addr === 0xF100) {
+        for (let j = 0; j <= 9; j++) data[j] = calData.sqlVhf[j][3];
+        for (let j = 0; j <= 2; j++) data[10 + j] = calData.sqlVhf[j][5];
+        for (let j = 0; j <= 9; j++) data[16 + j] = calData.sqlUhf[j][8];
+      } else if (addr === 0xF200) {
+        data[0] = calData.battery.low;
+        data[1] = calData.battery.batt0;
+        data[2] = calData.battery.batt1;
+        data[3] = calData.battery.batt2;
+        data[4] = calData.battery.batt3;
+        data[5] = calData.battery.batt4;
+        data[6] = calData.battery.high;
+        data[16] = calData.modulation.moduleLimit;
+        data[17] = calData.modulation.ctcsModule;
+        data[18] = calData.modulation.dcsModule;
+        data[19] = calData.modulation.volWide;
+        data[20] = calData.modulation.volNarrow;
+        data[21] = calData.noise['400M'];
+        data[22] = calData.noise['100M'];
+        data[23] = calData.noise['200M'];
+        data[24] = calData.noise['300M'];
+        data[25] = calData.noise.offset;
+        data[48] = calData.freqRanges.vhf.txEnabled ? 1 : 0;
+        const vMin = encodeBcdFreq(calData.freqRanges.vhf.min);
+        data[49] = vMin[0]; data[50] = vMin[1];
+        const vMax = encodeBcdFreq(calData.freqRanges.vhf.max);
+        data[51] = vMax[0]; data[52] = vMax[1];
+        data[53] = calData.freqRanges.uhf.txEnabled ? 1 : 0;
+        const uMin = encodeBcdFreq(calData.freqRanges.uhf.min);
+        data[54] = uMin[0]; data[55] = uMin[1];
+        const uMax = encodeBcdFreq(calData.freqRanges.uhf.max);
+        data[56] = uMax[0]; data[57] = uMax[1];
+        data[58] = calData.freqRanges['200m'].txEnabled ? 1 : 0;
+        const m2Min = encodeBcdFreq(calData.freqRanges['200m'].min);
+        data[59] = m2Min[0]; data[60] = m2Min[1];
+        const m2Max = encodeBcdFreq(calData.freqRanges['200m'].max);
+        data[61] = m2Max[0]; data[62] = m2Max[1];
+      } else if (addr === 0xF280) {
+        data[0] = calData.freqRanges['350m'].txEnabled ? 1 : 0;
+        const t3Min = encodeBcdFreq(calData.freqRanges['350m'].min);
+        data[1] = t3Min[0]; data[2] = t3Min[1];
+        const t3Max = encodeBcdFreq(calData.freqRanges['350m'].max);
+        data[3] = t3Max[0]; data[4] = t3Max[1];
+      }
+
+      return data;
+    }
+
+    async function readRadio() {
+      if (!transport) { alert('No serial transport. Click Port to set up.'); return; }
+      cancelRequested = false;
+      showProgress('Reading Calibration');
+
+      try {
+        if (transport.name === 'Web Serial') {
+          await transport.open(currentPort, 57600);
+        } else {
+          if (!currentPort) { hideProgress(); alert('No port selected.'); return; }
+          await transport.open(currentPort, 57600);
+        }
+
+        updateProgress(5, 'Handshaking...');
+        await handshake();
+
+        for (let i = 0; i < EEPROM_ADDRS.length; i++) {
+          if (cancelRequested) { await transport.close(); hideProgress(); return; }
+          const addr = EEPROM_ADDRS[i];
+          const pct = 10 + Math.round((i / EEPROM_ADDRS.length) * 85);
+          updateProgress(pct, `Reading 0x${addr.toString(16).toUpperCase()}...`);
+
+          for (let retry = 0; retry < MAX_RETRIES; retry++) {
+            await transport.write([0x52, (addr >> 8) & 0xFF, addr & 0xFF, 0x40]);
+            try {
+              const resp = await transport.read(68, TIMEOUT_MS);
+              const respAddr = (resp[1] << 8) | resp[2];
+              if (respAddr === addr) {
+                parseReadBlock(addr, resp.slice(4, 68));
+                break;
+              }
+            } catch(e) {
+              if (retry >= MAX_RETRIES - 1) throw e;
+            }
+          }
+        }
+
+        await transport.write([0x45]);
+        await transport.close();
+        updateProgress(100, 'Success!');
+        renderAll();
+        setTimeout(hideProgress, 1500);
+      } catch(e) {
+        try { await transport.close(); } catch(x) {}
+        updateProgress(0, 'Failed: ' + e.message);
+        setTimeout(hideProgress, 3000);
+      }
+    }
+
+    async function writeRadio() {
+      if (!transport) { alert('No serial transport. Click Port to set up.'); return; }
+      if (!confirm('Write calibration data to radio?')) return;
+      cancelRequested = false;
+      showProgress('Writing Calibration');
+
+      try {
+        if (transport.name === 'Web Serial') {
+          await transport.open(currentPort, 57600);
+        } else {
+          if (!currentPort) { hideProgress(); alert('No port selected.'); return; }
+          await transport.open(currentPort, 57600);
+        }
+
+        updateProgress(5, 'Handshaking...');
+        await handshake();
+
+        for (let i = 0; i < EEPROM_ADDRS.length; i++) {
+          if (cancelRequested) { await transport.close(); hideProgress(); return; }
+          const addr = EEPROM_ADDRS[i];
+          const pct = 10 + Math.round((i / EEPROM_ADDRS.length) * 85);
+          updateProgress(pct, `Writing 0x${addr.toString(16).toUpperCase()}...`);
+
+          const block = buildWriteBlock(addr);
+          const packet = [0x57, (addr >> 8) & 0xFF, addr & 0xFF, 0x40, ...block];
+
+          for (let retry = 0; retry < MAX_RETRIES; retry++) {
+            await transport.write(packet);
+            try {
+              const ack = await transport.read(1, TIMEOUT_MS);
+              if (ack[0] === 0x06) break;
+            } catch(e) {
+              if (retry >= MAX_RETRIES - 1) throw e;
+            }
+          }
+        }
+
+        await transport.write([0x45]);
+        await transport.close();
+        updateProgress(100, 'Success!');
+        setTimeout(hideProgress, 1500);
+      } catch(e) {
+        try { await transport.close(); } catch(x) {}
+        updateProgress(0, 'Failed: ' + e.message);
+        setTimeout(hideProgress, 3000);
+      }
+    }
+
+    document.getElementById('btn-read-radio').addEventListener('click', readRadio);
+    document.getElementById('btn-write-radio').addEventListener('click', writeRadio);
+
+    // ── Keyboard shortcuts ──
+
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey) {
+        if (e.key === 'n' || e.key === 'N') { e.preventDefault(); handleNew(); }
+        if (e.key === 'o' || e.key === 'O') { e.preventDefault(); handleOpen(); }
+        if (e.key === 's' || e.key === 'S') { e.preventDefault(); handleSave(); }
+      }
+    });
+
+    document.querySelectorAll('.modal-overlay').forEach(overlay => {
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) overlay.classList.remove('active');
+      });
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active'));
+      }
+    });
+
+    // ── About modal ──
+    document.getElementById('btn-about').addEventListener('click', () => {
+      document.getElementById('about-modal').classList.add('active');
+    });
+    document.getElementById('about-close').addEventListener('click', () => {
+      document.getElementById('about-modal').classList.remove('active');
+    });
+
+    renderAll();
+    detectTransport();
+  </script>
+</body>
+</html>
